@@ -41,6 +41,13 @@ bool GLShader::LoadVertexShader(const char* filename)
 {
 	// 1. Charger le fichier en memoire
 	std::ifstream fin(filename, std::ios::in | std::ios::binary);
+	if (!fin.is_open())
+	{
+		// fichier introuvable : sans ce test, tellg() renvoie -1 et new char[length + 1] deborde
+		std::cout << "Shader introuvable : " << filename
+			<< " (le programme doit etre lance depuis le dossier qui contient les .glsl)" << std::endl;
+		return false;
+	}
 	fin.seekg(0, std::ios::end);
 	uint32_t length = (uint32_t)fin.tellg();
 	fin.seekg(0, std::ios::beg);
@@ -67,6 +74,13 @@ bool GLShader::LoadGeometryShader(const char* filename)
 {
 	// 1. Charger le fichier en memoire
 	std::ifstream fin(filename, std::ios::in | std::ios::binary);
+	if (!fin.is_open())
+	{
+		// fichier introuvable : sans ce test, tellg() renvoie -1 et new char[length + 1] deborde
+		std::cout << "Shader introuvable : " << filename
+			<< " (le programme doit etre lance depuis le dossier qui contient les .glsl)" << std::endl;
+		return false;
+	}
 	fin.seekg(0, std::ios::end);
 	uint32_t length = (uint32_t)fin.tellg();
 	fin.seekg(0, std::ios::beg);
@@ -92,6 +106,13 @@ bool GLShader::LoadGeometryShader(const char* filename)
 bool GLShader::LoadFragmentShader(const char* filename)
 {
 	std::ifstream fin(filename, std::ios::in | std::ios::binary);
+	if (!fin.is_open())
+	{
+		// fichier introuvable : sans ce test, tellg() renvoie -1 et new char[length + 1] deborde
+		std::cout << "Shader introuvable : " << filename
+			<< " (le programme doit etre lance depuis le dossier qui contient les .glsl)" << std::endl;
+		return false;
+	}
 	fin.seekg(0, std::ios::end);
 	uint32_t length = (uint32_t)fin.tellg();
 	fin.seekg(0, std::ios::beg);
