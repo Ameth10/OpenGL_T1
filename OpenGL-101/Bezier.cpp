@@ -253,3 +253,37 @@ bool raccorder(const std::vector<Point>& P, std::vector<Point>& Q, int continuit
     }
     return true;
 }
+
+// =====================================================================
+//  Subdivision de De Casteljau
+// =====================================================================
+/*
+    Dans le triangle de De Casteljau calculé pour une valeur t :
+        étape 0 :  P0      P1      P2      P3
+        étape 1 :  P0(1)   P1(1)   P2(1)
+        étape 2 :  P0(2)   P1(2)
+        étape 3 :  P0(3) = Q(t)
+    - le bord gauche  P0, P0(1), P0(2), P0(3)  donne les points de contrôle de la courbe sur [0, t]
+    - le bord droit   P0(3), P1(2), P2(1), P3  donne ceux de la courbe sur [t, 1]
+    Les deux moitiés sont des courbes de Bézier de même degré qui, mises bout à bout,
+    redonnent exactement la courbe de départ.
+*/
+void subdiviser(const std::vector<Point>& P, float t, std::vector<Point>& gauche, std::vector<Point>& droite)
+{
+    const int n = (int)P.size() - 1;
+    std::vector<Point> Q = P;
+    gauche.assign(n + 1, Point{ 0.f, 0.f });
+    droite.assign(n + 1, Point{ 0.f, 0.f });
+    gauche[0] = Q[0];
+    droite[n] = Q[n];
+    for (int j = 1; j <= n; ++j)
+    {
+        for (int i = 0; i <= n - j; ++i)
+        {
+            Q[i].x = (1 - t) * Q[i].x + t * Q[i + 1].x;
+            Q[i].y = (1 - t) * Q[i].y + t * Q[i + 1].y;
+        }
+        gauche[j] = Q[0];          // bord gauche du triangle
+        droite[n - j] = Q[n - j];  // bord droit du triangle
+    }
+}

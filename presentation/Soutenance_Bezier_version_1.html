@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courbes de Bézier, B-splines et NURBS — soutenance — version 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --dark: #14213D;
+  --light: #F6F4EE;
+  --alt: #ECE8DF;
+  --paper: #FFFDF7;
+  --ink: #1B2235;
+  --muted: #4A5568;
+  --orange: #B4501A;
+  --teal: #0F766E;
+  --magenta: #B0195E;
+  --line: #D6D0C4;
+}
+
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); }
+
+section { padding: 128px; background: var(--light); color: var(--ink); counter-increment: page; }
+section.alt { background: var(--alt); }
+section.dark { background: var(--dark); color: #E9E5DA; }
+
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; color: var(--dark); margin: 0; }
+h1 { font-size: 104px; line-height: 1.05; font-weight: 700; }
+h2 { font-size: 64px; line-height: 1.1; font-weight: 700; }
+h3 { font-size: 36px; line-height: 1.2; font-weight: 600; }
+section.dark h1, section.dark h2, section.dark h3 { color: #F6F4EE; }
+
+p { font-size: 28px; line-height: 1.45; margin: 0; color: var(--muted); }
+section.dark p { color: #C9D2DF; }
+li { font-size: 28px; line-height: 1.45; color: var(--muted); }
+ul { margin: 0; padding-left: 36px; }
+
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--orange); }
+section.dark .eyebrow { color: #F0A36B; }
+
+.col { width: 800px; display: flex; flex-direction: column; gap: 28px; animation: monte 600ms ease both; }
+.wide { width: 1664px; display: flex; flex-direction: column; gap: 32px; animation: monte 600ms ease both; }
+
+.formule { font-family: 'Courier New', monospace; font-size: 28px; line-height: 1.5; color: var(--ink); background: var(--paper); border-left: 6px solid var(--orange); padding: 20px 28px; }
+.formule.teal { border-left-color: var(--teal); }
+.formule.magenta { border-left-color: var(--magenta); }
+
+.where { font-size: 24px; font-weight: 600; color: var(--teal); }
+.small { font-size: 24px; }
+
+.panel { position: absolute; left: 1000px; top: 230px; width: 792px; height: 700px; background: var(--paper); border-radius: 24px; border: 2px solid var(--line); box-sizing: border-box; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.cards.two { grid-template-columns: repeat(2, 1fr); }
+.card { background: var(--paper); border: 2px solid var(--line); border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 12px; }
+.card .file { font-family: 'Courier New', monospace; font-size: 28px; font-weight: 600; color: var(--orange); }
+.card .file.teal { color: var(--teal); }
+.card .file.magenta { color: var(--magenta); }
+
+.big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--dark); }
+.big.orange { color: var(--orange); }
+.big.teal { color: var(--teal); }
+
+table { font-size: 26px; color: var(--ink); width: 100%; }
+
+.cover-title { width: 860px; display: flex; flex-direction: column; gap: 36px; animation: monte 700ms ease both; }
+
+@keyframes monte { from { opacity: 0; transform: translateY(24px); } }
+
+html, body { margin: 0; height: 100%; background: #0b1222; overflow: hidden; }
+#scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#scene > section { position: absolute; inset: 0; width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 350ms ease, visibility 0s 350ms; }
+#scene > section.active { opacity: 1; visibility: visible; transition: opacity 350ms ease; }
+#scene > section aside { display: none; }
+#barre { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 8px 16px;
+  font: 14px Inter, Arial, sans-serif; color: #C9D2DF; background: rgba(11,18,34,.85); opacity: 0; transition: opacity 300ms; z-index: 10; }
+body:hover #barre, #barre.visible { opacity: 1; }
+#barre button { font: inherit; color: #F6F4EE; background: #1f2d4d; border: 1px solid #36466b; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+#barre .titre { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#notes { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); width: min(1100px, 92vw); max-height: 34vh; overflow: auto;
+  background: #FFFDF7; color: #1B2235; font: 18px/1.5 Inter, Arial, sans-serif; padding: 18px 24px; border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.4); display: none; z-index: 11; }
+#notes.visible { display: block; }
+#notes b { color: #B4501A; }
+#sommaire { position: fixed; inset: 0; background: rgba(11,18,34,.96); display: none; z-index: 12; overflow: auto; padding: 40px; box-sizing: border-box; }
+#sommaire.visible { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-content: start; }
+#sommaire button { text-align: left; font: 17px Inter, Arial, sans-serif; color: #F6F4EE; background: #1f2d4d; border: 1px solid #36466b; border-radius: 8px; padding: 14px; cursor: pointer; }
+#sommaire button.courante { border-color: #F0A36B; }
+</style></head>
+<body>
+<div id="scene">
+<section id="cover" class="dark" data-transition="fade">
+<div class="cover-title">
+<p class="eyebrow">Projet de synthèse d’images · ESGI 2026-2027</p>
+<h1>Courbes de Bézier, B-splines et NURBS</h1>
+<p>De Casteljau, triangle de Pascal, matrices homogènes, fenêtrage, raccords C0 C1 C2, Cox-de Boor et coniques exactes, en C++ et OpenGL.</p>
+<p class="small">[Noms des membres du groupe] · Soutenance du 14 décembre 2026</p>
+</div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:190px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var A=[[40,600],[150,120],[420,700],[760,180]];
+var B=[];for(var i=0;i&lt;9;i++)B.push([60+i*85,360+(i%2?-110:110)]);
+function bs(t){var i=Math.floor(t),u=t-i,b0=(1-u)*(1-u)*(1-u)/6,b1=(3*u*u*u-6*u*u+4)/6,b2=(-3*u*u*u+3*u*u+3*u+1)/6,b3=u*u*u/6,p=[B[i],B[i+1],B[i+2],B[i+3]];return[b0*p[0][0]+b1*p[1][0]+b2*p[2][0]+b3*p[3][0],b0*p[0][1]+b1*p[1][1]+b2*p[2][1]+b3*p[3][1]]}
+var t0=performance.now();
+(function a(){clr();var s=((performance.now()-t0)/1000)%8,k=Math.min(1,s/2.4);
+L(A,&#x27;rgba(240,163,107,0.35)&#x27;,2);A.forEach(function(p){D(p,&#x27;#F0A36B&#x27;,7)});
+var r=[];for(var j=0;j&lt;=160*k;j++)r.push(cast(A,j/160));L(r,&#x27;#F0A36B&#x27;,6);
+var k2=Math.max(0,Math.min(1,(s-1.2)/2.4)),r2=[];for(var j=0;j&lt;=300*k2;j++)r2.push(bs(5.999*j/300));L(B,&#x27;rgba(94,196,182,0.25)&#x27;,2);L(r2,&#x27;#5EC4B6&#x27;,5);
+var k3=Math.max(0,Math.min(1,(s-2.4)/2.4));g.strokeStyle=&#x27;#E879A8&#x27;;g.lineWidth=6;g.beginPath();g.arc(560,250,130,-Math.PI/2,-Math.PI/2+k3*2*Math.PI);g.stroke();
+if(k3&gt;0)D([560,120],&#x27;#E879A8&#x27;,7);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Présenter le sujet en une phrase : générer des courbes de Bézier, B-splines et NURBS, les transformer, les découper et les raccorder. L’animation montre les trois familles : Bézier en orange, B-spline en turquoise, cercle NURBS exact en magenta. Annoncer le plan : organisation du code, partie 1, partie 2, tests.</aside>
+</section>
+
+<section id="organisation" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Organisation du code</p>
+<h2>Les algorithmes sont séparés de l’interface</h2>
+<div class="cards">
+<div class="card"><p class="file">Bezier.cpp</p><p>De Casteljau, triangle de Pascal, subdivision, raccords C0 C1 C2, multiplicité.</p></div>
+<div class="card"><p class="file teal">Geometrie.cpp</p><p>Cyrus-Beck, Sutherland-Hodgman, remplissage LCA, Jarvis, intersection de deux Bézier.</p></div>
+<div class="card"><p class="file magenta">BSpline.cpp</p><p>Cox-de Boor, vecteurs nodaux, NURBS, coniques exactes, contrôle local, 18 tests.</p></div>
+<div class="card"><p class="file">Mat3.cpp</p><p>Matrices 3×3 en coordonnées homogènes : translation, échelle, rotation, cisaillement.</p></div>
+<div class="card"><p class="file teal">Curve.h</p><p>Une courbe = ses points de contrôle, son type, son raccord, sa fermeture, ses noeuds et poids.</p></div>
+<div class="card"><p class="file magenta">Application.cpp</p><p>Liste chaînée de courbes, modes souris, dessin OpenGL, panneau Dear ImGui.</p></div>
+</div>
+</div>
+<aside>Insister : les trois fichiers d’algorithmes ne contiennent ni OpenGL ni interface, chaque formule est en commentaire au-dessus du code. C’est eux qu’on ouvre pendant les questions.</aside>
+</section>
+
+<section id="casteljau" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q1 et Q2 b</p>
+<h2>De Casteljau : des interpolations successives</h2>
+<p>On clique n+1 points et on affiche le polygone de contrôle. Pour un t donné, on remplace chaque segment par le point situé à la fraction t, jusqu’à ce qu’il ne reste qu’un point.</p>
+<p class="formule">P<sub>i</sub><sup>(0)</sup> = P<sub>i</sub><br>P<sub>i</sub><sup>(j)</sup> = (1−t) P<sub>i</sub><sup>(j−1)</sup> + t P<sub>i+1</sub><sup>(j−1)</sup><br>Q(t) = P<sub>0</sub><sup>(n)</sup></p>
+<p>Coût : n(n+1)/2 interpolations par valeur de t, soit <b>O(n²)</b>. Les points intermédiaires servent aussi à découper la courbe.</p>
+<p class="where">Bezier.cpp · deCasteljau()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var P=[[90,560],[170,150],[420,100],[600,610],[710,250]],cols=[&#x27;#9AA3B5&#x27;,&#x27;#E39A63&#x27;,&#x27;#C76B2E&#x27;,&#x27;#0F766E&#x27;,&#x27;#B0195E&#x27;],t0=performance.now();
+(function a(){clr();var s=(performance.now()-t0)/1000,t=(1-Math.cos(s*0.7))/2;
+var full=[];for(var k=0;k&lt;=200;k++)full.push(cast(P,k/200));L(full,&#x27;#E7E1D4&#x27;,3);
+var part=[];for(var k=0;k&lt;=200*t;k++)part.push(cast(P,k/200));L(part,&#x27;#D9641E&#x27;,6);
+var Q=P,lvl=0;while(Q.length&gt;1){L(Q,cols[lvl],lvl?2.5:2);Q.forEach(function(q){D(q,cols[lvl],lvl?6:8)});var N=[];for(var i=0;i&lt;Q.length-1;i++)N.push(lerp(Q[i],Q[i+1],t));Q=N;lvl++}
+D(Q[0],&#x27;#14213D&#x27;,11);P.forEach(function(p,i){T(&#x27;P&#x27;+i,p[0]+12,p[1]-14,&#x27;#4A5568&#x27;,26)});T(&#x27;t = &#x27;+t.toFixed(2),34,660,&#x27;#14213D&#x27;,34);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Montrer l’animation : à chaque étape on prend les points à la fraction t des segments, d’abord sur le polygone gris, puis sur les segments obtenus. Le dernier point, en noir, est Q(t). Faire le lien avec la double boucle j / i du code. Dire que c’est la version itérative du cours.</aside>
+</section>
+
+<section id="pascal" class="alt" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Partie 1 · Q2 a</p>
+<h2>Formule directe : Bernstein et triangle de Pascal</h2>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:64px">
+<div style="display:flex; flex-direction:column; gap:28px">
+<p class="formule">Q(t) = Σ<sub>i=0..n</sub> C(n,i) · t<sup>i</sup> · (1−t)<sup>n−i</sup> · P<sub>i</sub></p>
+<p class="formule">C(i,j) = C(i−1,j−1) + C(i−1,j)</p>
+<p>La ligne n du triangle est construite <b>une seule fois par courbe</b>, par additions, dans un seul tableau parcouru de droite à gauche. Les C(n,i) sont en double : un int déborde dès n = 34.</p>
+<p>La version récursive refait les mêmes calculs : son coût explose, le programme se figeait vers 15 points.</p>
+<p class="where">Bezier.cpp · lignePascal(), Bernstein()</p>
+</div>
+<div style="display:flex; flex-direction:column; gap:32px">
+<h3>Comparaison mesurée (Q2)</h3>
+<table>
+<tr><th style="width:46%">60 points, 250 pas</th><th>Temps d’un tracé</th><th>Coût par t</th></tr>
+<tr><td>De Casteljau</td><td>11,5 ms</td><td>O(n²)</td></tr>
+<tr><td>Bernstein + Pascal</td><td>1,1 ms</td><td>O(n)</td></tr>
+</table>
+<p>Mesure en Debug, moyenne de 20 tracés : bouton « Comparer les méthodes » ou touche G.</p>
+<p>De Casteljau reste plus stable numériquement (que des interpolations, pas de puissances) et c’est lui qui découpe une courbe.</p>
+</div>
+</div>
+</div>
+<aside>Point clé pour les questions : Pascal est plus rapide car n+1 termes par t contre n(n+1)/2 interpolations. Les deux tracés se superposent (mode « Les deux », touche X). Expliquer pourquoi on garde la récursive dans le code : comme contre-exemple.</aside>
+</section>
+
+<section id="pas" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q3</p>
+<h2>Le pas : discrétiser pour dessiner</h2>
+<p>La formule définit la courbe pour tout t dans [0, 1]. Pour l’afficher, on calcule Q(t) pour t = k / N, puis on relie les points 2 à 2 par des segments.</p>
+<p class="formule">pas h = 1 / N,   t<sub>k</sub> = k / N,   k = 0 … N</p>
+<p>N = 1 donne la corde P<sub>0</sub>P<sub>n</sub>, car Q(0) = P<sub>0</sub> et Q(1) = P<sub>n</sub>. Plus h est petit, plus la ligne polygonale épouse la courbe. Touches <b>+</b> et <b>−</b> : N double ou est divisé par 2.</p>
+<p>On écrit t = k / N plutôt que t += h : pas d’erreur d’arrondi cumulée, t = 1 est atteint exactement.</p>
+<p class="where">Bezier.cpp · courbeCasteljau(), courbePascal()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var P=[[80,580],[160,80],[640,80],[720,580]],Ns=[1,2,3,4,6,10,40],t0=performance.now();
+(function a(){clr();var s=(performance.now()-t0)/1000,N=Ns[Math.floor(s/1.6)%Ns.length];
+L(P,&#x27;#D6D0C4&#x27;,2);P.forEach(function(p){D(p,&#x27;#9AA3B5&#x27;,7)});
+var f=[];for(var k=0;k&lt;=200;k++)f.push(cast(P,k/200));L(f,&#x27;#E7E1D4&#x27;,3);
+var r=[];for(var k=0;k&lt;=N;k++)r.push(cast(P,k/N));L(r,&#x27;#D9641E&#x27;,5);if(N&lt;=10)r.forEach(function(q){D(q,&#x27;#14213D&#x27;,8)});
+T(&#x27;N = &#x27;+N+(N&gt;1?&#x27; segments&#x27;:&#x27; segment&#x27;)+&#x27;   pas = 1/&#x27;+N,34,660,&#x27;#14213D&#x27;,32);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Laisser défiler l’animation : avec N = 1 on obtient la corde, avec N = 2 un toit passant par Q(1/2), puis la courbe apparaît. Phrase à retenir : la formule définit la courbe pour tout t, le pas est un choix de discrétisation pour l’afficher.</aside>
+</section>
+
+<section id="structure" class="alt" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Partie 1 · Q4, Q5, Q6</p>
+<h2>Une liste chaînée de courbes, une sélection de points</h2>
+<div class="cards">
+<div class="card"><h3>Q4 · Nombre illimité</h3><p>Les courbes sont dans une <b>std::list&lt;Curve&gt;</b>, liste doublement chaînée. Ajouter une courbe ne déplace pas les autres : les itérateurs restent valides.</p><p class="where">N : nouvelle courbe</p></div>
+<div class="card"><h3>Q5 · Parcourir, supprimer</h3><p>Tab passe à la courbe suivante, la liste du panneau permet d’en choisir une. Ctrl+Suppr la supprime : erase() renvoie l’élément suivant, qui devient la courbe active.</p><p class="where">Tab · Ctrl+Suppr</p></div>
+<div class="card"><h3>Q6 · Un ou plusieurs points</h3><p>Mode Édition : clic, Shift+clic ou rectangle pour sélectionner. Les points sélectionnés se déplacent ensemble ; Suppr les efface du plus grand indice au plus petit.</p><p class="where">E · Shift · Suppr</p></div>
+</div>
+<p>À chaque déplacement, la courbe est recalculée et redessinée à l’image suivante : l’affichage est en temps réel.</p>
+</div>
+<aside>Si le prof demande pourquoi pas un vecteur : une liste chaînée permet d’insérer et de supprimer au milieu sans recopier, et c’est ce que le sujet demande. Pour la suppression multiple, préciser l’ordre décroissant des indices : sinon les indices restants seraient décalés.</aside>
+</section>
+
+<section id="matrices" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q7</p>
+<h2>Transformations en coordonnées homogènes</h2>
+<p>Un point s’écrit P = (x, y, 1). Translation, échelle, rotation et cisaillement deviennent tous des produits par une matrice 3×3, donc on peut les enchaîner en une seule matrice M.</p>
+<p class="formule">P’ = M · P<br>autour du centre C : T(C) · E · T(−C)<br>chaque geste : M ← E · M</p>
+<p>On applique M aux seuls points de contrôle : une transformation affine conserve les barycentres, et chaque Q(t) est un barycentre des P<sub>i</sub>.</p>
+<p class="where">Mat3.cpp · Bezier.cpp autourDe() · souris en mode T ou saisie des cases de M</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function crb(P){var r=[];for(var k=0;k&lt;=120;k++)r.push(cast(P,k/120));return r}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var P=[[230,470],[260,200],[540,200],[570,470]],C=[400,335],t0=performance.now(),noms=[&#x27;Translation&#x27;,&#x27;Rotation&#x27;,&#x27;Échelle&#x27;,&#x27;Cisaillement&#x27;];
+(function a(){clr();var s=(performance.now()-t0)/1000,ph=Math.floor(s/3)%4,e=0.5-0.5*Math.cos(2*Math.PI*(s%3)/3),m;
+if(ph==0)m=[1,0,150*e,0,1,-90*e];
+else if(ph==1){var an=e*Math.PI/4,co=Math.cos(an),si=Math.sin(an);m=[co,-si,C[0]-co*C[0]+si*C[1],si,co,C[1]-si*C[0]-co*C[1]]}
+else if(ph==2){var k=1+0.6*e;m=[k,0,C[0]-k*C[0],0,k,C[1]-k*C[1]]}
+else{var sh=0.8*e;m=[1,sh,-sh*C[1],0,1,0]}
+var Q=P.map(function(p){return[m[0]*p[0]+m[1]*p[1]+m[2],m[3]*p[0]+m[4]*p[1]+m[5]]});
+L(P,&#x27;#D6D0C4&#x27;,2);L(crb(P),&#x27;#D6D0C4&#x27;,4);L(Q,&#x27;#4A5568&#x27;,2);L(crb(Q),&#x27;#D9641E&#x27;,6);Q.forEach(function(q){D(q,&#x27;#C0392B&#x27;,8)});
+T(noms[ph],34,60,&#x27;#14213D&#x27;,34);
+var f=function(v){return(v&gt;=0?&#x27; &#x27;:&#x27;&#x27;)+v.toFixed(2)};
+T(&#x27;| &#x27;+f(m[0])+&#x27;  &#x27;+f(m[1])+&#x27;  &#x27;+m[2].toFixed(0)+&#x27; |&#x27;,34,590,&#x27;#4A5568&#x27;,26);T(&#x27;| &#x27;+f(m[3])+&#x27;  &#x27;+f(m[4])+&#x27;  &#x27;+m[5].toFixed(0)+&#x27; |&#x27;,34,626,&#x27;#4A5568&#x27;,26);T(&#x27;|  0.00   0.00   1 |&#x27;,34,662,&#x27;#4A5568&#x27;,26);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>L’animation enchaîne les quatre transformations ; en gris la courbe d’origine, en orange la courbe recalculée à partir des points transformés. La matrice affichée est la matrice homogène complète, dernière ligne 0 0 1. Question piège à préparer : pourquoi transformer seulement les points de contrôle suffit (conservation des barycentres, les poids de Bernstein sont positifs et de somme 1).</aside>
+</section>
+
+<section id="multiplicite" class="alt" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q8</p>
+<h2>Répéter un point attire la courbe</h2>
+<p>Un point répété k fois apparaît k fois dans la somme de Bernstein : son poids total est la somme de k polynômes B<sub>j,n</sub>(t). Il tire donc la courbe plus fort, sans qu’elle passe exactement dessus (sauf aux extrémités).</p>
+<p class="formule">poids de P<sub>2</sub> = B<sub>2,n</sub>(t) + B<sub>3,n</sub>(t) + … (k termes)</p>
+<p>Mesure : avec P<sub>2</sub> répété 4 fois, Q(1/2) passe de (594, 310) à (638, 205), tout près de P<sub>2</sub> = (650, 180).</p>
+<p class="where">Bezier.cpp · multiplicite() · touche M · indicateur « x4 »</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function crb(P){var r=[];for(var k=0;k&lt;=160;k++)r.push(cast(P,k/160));return r}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var B=[[70,580],[200,140],[396,120],[600,560],[720,180]],t0=performance.now();
+(function a(){clr();var s=(performance.now()-t0)/1000,k=1+Math.floor(s/1.3)%6;
+var P=[B[0],B[1]];for(var i=0;i&lt;k;i++)P.push(B[2]);P.push(B[3],B[4]);
+for(var j=1;j&lt;k;j++){var Pj=[B[0],B[1]];for(var i=0;i&lt;j;i++)Pj.push(B[2]);Pj.push(B[3],B[4]);L(crb(Pj),&#x27;#E7E1D4&#x27;,3)}
+L(B,&#x27;#D6D0C4&#x27;,2);L(crb(P),&#x27;#D9641E&#x27;,6);B.forEach(function(p,i){D(p,i==2?&#x27;#B4501A&#x27;:&#x27;#9AA3B5&#x27;,i==2?11:7)});
+T(&#x27;P2 répété x&#x27;+k,34,660,&#x27;#14213D&#x27;,34);T(&#x27;P2&#x27;,B[2][0]+16,B[2][1]-12,&#x27;#B4501A&#x27;,28);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>L’animation répète P2 de 1 à 6 fois ; les courbes précédentes restent en gris clair pour voir la progression. Dans le programme : sélectionner un point en mode Édition puis appuyer sur M plusieurs fois, le tableau des points affiche la multiplicité.</aside>
+</section>
+
+<section id="decoupage" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q9</p>
+<h2>Fermer, découper, remplir</h2>
+<p><b>Fermeture</b> : P<sub>n</sub> = P<sub>0</sub>, et pour éviter le point anguleux on raccorde la courbe à elle-même en C1 ou C2 (mêmes formules que Q10).</p>
+<p><b>Découpage</b> par une fenêtre convexe : Cyrus-Beck pour une courbe ouverte (segment par segment, paramètres d’entrée et de sortie), Sutherland-Hodgman pour une courbe fermée (le polygone est découpé côté par côté).</p>
+<p><b>Remplissage</b> par balayage : structure des côtés triée par y<sub>min</sub>, liste des côtés actifs mise à jour à chaque ligne, x ← x + 1/m, remplissage entre les intersections prises 2 par 2.</p>
+<p class="where">Geometrie.cpp · cyrusBeck(), sutherlandHodgman(), remplissageLCA()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w,close){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});if(close)g.closePath();g.stroke()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+function cr(a,b,p){return(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])}
+function aire(P){var s=0;for(var i=0;i&lt;P.length;i++){var p=P[i],q=P[(i+1)%P.length];s+=p[0]*q[1]-q[0]*p[1]}return s/2}
+function clip(S,F){var sg=aire(F)&gt;0?1:-1,out=S;for(var i=0;i&lt;F.length&amp;&amp;out.length;i++){var f0=F[i],f1=F[(i+1)%F.length],inp=out,s=inp[inp.length-1];out=[];
+inp.forEach(function(p){var pi=cr(f0,f1,p)*sg&gt;=0,si=cr(f0,f1,s)*sg&gt;=0,I=function(){var a=cr(f0,f1,s),b=cr(f0,f1,p);return lerp(s,p,a/(a-b))};if(pi){if(!si)out.push(I());out.push(p)}else if(si)out.push(I());s=p})}return out}
+function spans(P,y){var xs=[];for(var i=0;i&lt;P.length;i++){var a=P[i],b=P[(i+1)%P.length];if((a[1]&lt;=y)!=(b[1]&lt;=y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}return xs.sort(function(u,v){return u-v})}
+var P=[[130,360],[110,40],[680,40],[730,380],[650,690],[140,670],[130,360]],F=[[250,150],[560,120],[670,380],[470,610],[220,470]];
+var poly=[];for(var k=0;k&lt;160;k++)poly.push(cast(P,k/160));var vis=clip(poly,F),y0=1e9,y1=-1e9;vis.forEach(function(p){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+var t0=performance.now();
+(function a(){clr();var s=((performance.now()-t0)/1000)%5,yc=y0+(y1-y0)*Math.min(1,s/3.5);
+g.strokeStyle=&#x27;#F6C9A3&#x27;;g.lineWidth=3;for(var y=y0+1.5;y&lt;yc;y+=3){var xs=spans(vis,y);g.beginPath();for(var k=0;k+1&lt;xs.length;k+=2){g.moveTo(xs[k],y);g.lineTo(xs[k+1],y)}g.stroke()}
+L(poly,&#x27;#D6D0C4&#x27;,3,true);L(F,&#x27;#0F766E&#x27;,4,true);L(vis,&#x27;#D9641E&#x27;,6,true);
+if(s&lt;3.5){g.setLineDash([10,8]);L([[20,yc],[772,yc]],&#x27;#14213D&#x27;,2);g.setLineDash([])}
+T(&#x27;Sutherland-Hodgman puis balayage LCA&#x27;,34,664,&#x27;#14213D&#x27;,28);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Dans l’animation : en gris la courbe fermée, en turquoise la fenêtre convexe, en orange la partie visible donnée par Sutherland-Hodgman, et le remplissage ligne par ligne. Dans le programme : section Q9, fermer la courbe, mode Fenêtre (W) pour cliquer les sommets, clic droit pour fermer, pastilles Découper et Remplir. Si la fenêtre n’est pas convexe, le programme le signale : ces deux algorithmes demandent un polygone convexe.</aside>
+</section>
+
+<section id="raccords" class="alt" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Q10</p>
+<h2>Raccords C0, C1, C2</h2>
+<p>Les dérivées aux extrémités ne dépendent que des points voisins : on en déduit les premiers points de la courbe suivante Q.</p>
+<p class="formule">C0 : Q0 = Pn<br>C1 : Q1 = Q0 + (n/m)(Pn − Pn−1)<br>C2 : Q2 = 2Q1 − Q0 + n(n−1)/(m(m−1)) (Pn − 2Pn−1 + Pn−2)</p>
+<p><b>Contrôle local</b> : en C2, trois points de chaque cubique sont imposés, il n’en reste qu’un libre. Une modification se propage jusqu’au bout de la chaîne et s’amplifie : c’est la limite que lèvent les B-splines.</p>
+<p class="where">Bezier.cpp · raccorder() · boutons C0 C1 C2 · écarts affichés à 0,000</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w,d){g.setLineDash(d||[]);g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke();g.setLineDash([])}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function crb(P){var r=[];for(var k=0;k&lt;=120;k++)r.push(cast(P,k/120));return r}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var t0=performance.now();
+(function a(){clr();var s=(performance.now()-t0)/1000;
+var A=[[60,520],[150,250],[300+40*Math.sin(s*1.1),360+45*Math.cos(s*0.9)],[380,420]],n=3;
+var Q0=A[3],Q1=[2*A[3][0]-A[2][0],2*A[3][1]-A[2][1]],Q2=[A[1][0]+4*(A[3][0]-A[2][0]),A[1][1]+4*(A[3][1]-A[2][1])],B=[Q0,Q1,Q2,[730,260]];
+L([A[2],Q1],&#x27;#9AA3B5&#x27;,2,[8,8]);L(A,&#x27;#D6D0C4&#x27;,2);L(B,&#x27;#D6D0C4&#x27;,2);L(crb(A),&#x27;#D9641E&#x27;,6);L(crb(B),&#x27;#2B5FB4&#x27;,6);
+A.forEach(function(p){D(p,&#x27;#C0392B&#x27;,8)});[Q0,Q1,Q2].forEach(function(p){D(p,&#x27;#7E3FC2&#x27;,9)});D(B[3],&#x27;#C0392B&#x27;,8);
+T(&#x27;P2&#x27;,A[2][0]-44,A[2][1]+8,&#x27;#4A5568&#x27;,26);T(&#x27;P3 = Q0&#x27;,A[3][0]+14,A[3][1]+34,&#x27;#4A5568&#x27;,26);T(&#x27;Q1&#x27;,Q1[0]+14,Q1[1]+4,&#x27;#7E3FC2&#x27;,26);T(&#x27;Q2&#x27;,Q2[0]+14,Q2[1]+4,&#x27;#7E3FC2&#x27;,26);
+T(&#x27;Raccord C2 : Q0, Q1, Q2 imposés (violet)&#x27;,34,60,&#x27;#14213D&#x27;,28);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Quand P2 bouge, les trois points violets de la courbe bleue suivent : Q1 reste le symétrique de P2 par rapport à P3 (tangente commune), Q2 = P1 + 4(P3 − P2) assure la même dérivée seconde. Dans le programme : dessiner une cubique, puis bouton C2 et cliquer le point libre ; pour les 8 cubiques de l’énoncé, répéter sept fois. Montrer qu’un petit déplacement au début modifie toutes les courbes suivantes.</aside>
+</section>
+
+<section id="bonus" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 1 · Bonus</p>
+<h2>Enveloppes convexes et intersection</h2>
+<p><b>Jarvis</b> : depuis le point le plus à gauche, on choisit à chaque pas le point qui laisse tous les autres du même côté (produit vectoriel). Coût O(n·h).</p>
+<p><b>Test d’intersection</b> de deux convexes par l’axe séparateur : on projette sur les normales des côtés ; un intervalle disjoint suffit à conclure.</p>
+<p><b>Intersection de deux Bézier</b> : une courbe est dans l’enveloppe de ses points. Si les enveloppes se touchent, on coupe chaque courbe en deux par De Casteljau et on recommence, jusqu’à un demi-pixel.</p>
+<p class="where">Geometrie.cpp · jarvis(), convexesSeCoupent(), intersectionsBezier()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function cast(P,t){var Q=P.map(function(p){return p.slice()});for(var j=1;j&lt;Q.length;j++)for(var i=0;i&lt;Q.length-j;i++)Q[i]=lerp(Q[i],Q[i+1],t);return Q[0]}
+function crb(P){var r=[];for(var k=0;k&lt;=120;k++)r.push(cast(P,k/120));return r}
+function split(P){var n=P.length-1,Q=P.map(function(p){return p.slice()}),G=[Q[0]],R=[Q[n]];for(var j=1;j&lt;=n;j++){for(var i=0;i&lt;=n-j;i++)Q[i]=lerp(Q[i],Q[i+1],0.5);G.push(Q[0]);R.unshift(Q[n-j])}return[G,R]}
+function cr(o,a,b){return(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])}
+function hull(P){var p=P.slice().sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});if(p.length&lt;3)return p;var lo=[],up=[];p.forEach(function(q){while(lo.length&gt;1&amp;&amp;cr(lo[lo.length-2],lo[lo.length-1],q)&lt;=0)lo.pop();lo.push(q)});p.reverse().forEach(function(q){while(up.length&gt;1&amp;&amp;cr(up[up.length-2],up[up.length-1],q)&lt;=0)up.pop();up.push(q)});return lo.slice(0,-1).concat(up.slice(0,-1))}
+function sep(A,B,ax){var a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;A.forEach(function(p){var v=p[0]*ax[0]+p[1]*ax[1];a0=Math.min(a0,v);a1=Math.max(a1,v)});B.forEach(function(p){var v=p[0]*ax[0]+p[1]*ax[1];b0=Math.min(b0,v);b1=Math.max(b1,v)});return a1&lt;b0||b1&lt;a0}
+function touche(A,B){var ok=true;[A,B].forEach(function(P){for(var i=0;i&lt;P.length&amp;&amp;ok;i++){var a=P[i],b=P[(i+1)%P.length],ax=[a[1]-b[1],b[0]-a[0]];if((ax[0]||ax[1])&amp;&amp;sep(A,B,ax))ok=false}});return ok}
+function rec(A,B,d,out){if(!touche(hull(A),hull(B)))return;if(d==0){out.push([A,B]);return}var a=split(A),b=split(B);rec(a[0],b[0],d-1,out);rec(a[0],b[1],d-1,out);rec(a[1],b[0],d-1,out);rec(a[1],b[1],d-1,out)}
+function poly(H,fill,str){g.fillStyle=fill;g.strokeStyle=str;g.lineWidth=2;g.beginPath();H.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath();g.fill();g.stroke()}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var A=[[60,520],[250,40],[540,660],[730,160]],B=[[60,170],[300,660],[500,40],[730,540]],t0=performance.now(),cache={};
+(function a(){clr();var s=(performance.now()-t0)/1000,d=Math.floor(s/1.1)%8;if(!cache[d]){var o=[];rec(A,B,d,o);cache[d]=o}var paires=cache[d];
+paires.forEach(function(pr){poly(hull(pr[0]),&#x27;rgba(217,100,30,0.12)&#x27;,&#x27;rgba(217,100,30,0.6)&#x27;);poly(hull(pr[1]),&#x27;rgba(43,95,180,0.12)&#x27;,&#x27;rgba(43,95,180,0.6)&#x27;)});
+L(crb(A),&#x27;#D9641E&#x27;,5);L(crb(B),&#x27;#2B5FB4&#x27;,5);
+if(d==7)paires.forEach(function(pr){D(pr[0][0],&#x27;#14213D&#x27;,9)});
+T(&#x27;Profondeur &#x27;+d+&#x27; : &#x27;+paires.length+&#x27; couple(s) d’enveloppes qui se touchent&#x27;,34,664,&#x27;#14213D&#x27;,26);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>L’animation montre la récursion : à chaque profondeur, on ne garde que les couples de morceaux dont les enveloppes se touchent ; à la fin, il reste de minuscules morceaux autour des points d’intersection, en noir. Dans le programme : section Bonus, choisir la deuxième courbe et activer la pastille Enveloppes.</aside>
+</section>
+
+<section id="coxdeboor" class="alt" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 2 · Q1</p>
+<h2>Bases B-splines par Cox-de Boor</h2>
+<p>n+1 points, degré p saisi, vecteur nodal t<sub>0</sub> … t<sub>m</sub> avec m = n + p + 1. La courbe est définie sur [t<sub>p</sub>, t<sub>n+1</sub>].</p>
+<p class="formule teal">N<sub>i,0</sub>(t) = 1 si t<sub>i</sub> ≤ t &lt; t<sub>i+1</sub>, 0 sinon<br>N<sub>i,p</sub> = (t−t<sub>i</sub>)/(t<sub>i+p</sub>−t<sub>i</sub>) N<sub>i,p−1</sub><br>     + (t<sub>i+p+1</sub>−t)/(t<sub>i+p+1</sub>−t<sub>i+1</sub>) N<sub>i+1,p−1</sub><br>0/0 = 0 (noeuds répétés)</p>
+<p class="formule teal">C(t) = Σ N<sub>i,p</sub>(t) · P<sub>i</sub></p>
+<p>Sur [t<sub>j</sub>, t<sub>j+1</sub>[ seules p+1 fonctions sont non nulles : on ne somme que celles-là.</p>
+<p class="where">BSpline.cpp · coxDeBoor(), pointBSpline()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function N(i,p,t,K){if(p==0)return(K[i]&lt;=t&amp;&amp;t&lt;K[i+1])?1:0;var a=0,b=0,d1=K[i+p]-K[i],d2=K[i+p+1]-K[i+1];if(d1)a=(t-K[i])/d1*N(i,p-1,t,K);if(d2)b=(K[i+p+1]-t)/d2*N(i+1,p-1,t,K);return a+b}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var cols=[&#x27;#0F766E&#x27;,&#x27;#D9641E&#x27;,&#x27;#2B5FB4&#x27;,&#x27;#B0195E&#x27;,&#x27;#7E3FC2&#x27;,&#x27;#8A6D1F&#x27;,&#x27;#4A5568&#x27;],V=[[0,1,2,3,4,5,6,7,8,9,10],[0,0,0,0,1,2,3,4,4,4,4]],noms=[&#x27;Noeuds uniformes (0, 1, … 10)&#x27;,&#x27;Noeuds ouverts (0,0,0,0,1,2,3,4,4,4,4)&#x27;],p=3,t0=performance.now();
+var X0=70,X1=740,Y0=540,Y1=130;
+(function a(){clr();var s=(performance.now()-t0)/1000,v=Math.floor(s/4.5)%2,K=V[v],d0=K[p],d1=K[7],ph=(s%4.5)/4.5;
+L([[X0,Y0],[X1,Y0]],&#x27;#9AA3B5&#x27;,2);L([[X0,Y1],[X0,Y0]],&#x27;#9AA3B5&#x27;,2);T(&#x27;1&#x27;,40,Y1+8,&#x27;#4A5568&#x27;,24);T(&#x27;0&#x27;,40,Y0+8,&#x27;#4A5568&#x27;,24);
+for(var i=0;i&lt;7;i++){var pts=[];for(var k=0;k&lt;=240;k++){var t=d0+(d1-d0)*k/240;if(k==240)t-=1e-6*(d1-d0);pts.push([X0+(X1-X0)*k/240,Y0-(Y0-Y1)*N(i,p,t,K)])}L(pts,cols[i],4)}
+var tc=d0+(d1-d0)*ph,xc=X0+(X1-X0)*ph,somme=0;for(var i=0;i&lt;7;i++)somme+=N(i,p,tc,K);
+g.setLineDash([8,8]);L([[xc,Y1-20],[xc,Y0]],&#x27;#14213D&#x27;,2);g.setLineDash([]);
+T(noms[v],34,60,&#x27;#14213D&#x27;,28);T(&#x27;t = &#x27;+tc.toFixed(2)+&#x27;    somme des N(i,3) = &#x27;+somme.toFixed(3),34,620,&#x27;#14213D&#x27;,28);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Les sept fonctions N(i,3) pour sept points de contrôle. Avec des noeuds uniformes, elles se ressemblent toutes, décalées. Avec des noeuds ouverts, la première et la dernière valent 1 aux bords : c’est pourquoi la courbe passe par P0 et Pn. La ligne pointillée montre que la somme vaut toujours 1 (partition de l’unité), ce qui fait de C(t) un barycentre des points.</aside>
+</section>
+
+<section id="noeuds" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Partie 2 · Q1 c, Q2, Q3</p>
+<h2>Le vecteur nodal décide où passe la courbe</h2>
+<table>
+<tr><th style="width:30%">Vecteur nodal (cubique, 7 points)</th><th style="width:36%">Exemple</th><th>Effet</th></tr>
+<tr><td>Uniforme (par défaut)</td><td>0, 1, 2, … , 10</td><td>Courbe lisse, ne touche pas P0 ni Pn</td></tr>
+<tr><td>Ouvert</td><td>0,0,0,0, 1, 2, 3, 4,4,4,4</td><td>Interpole les points extrémités</td></tr>
+<tr><td>Non uniforme, saisi au clavier</td><td>0,0,0,0, 0.5, 3, 3.5, 4,4,4,4</td><td>La courbe se resserre où les noeuds sont proches</td></tr>
+<tr><td>Noeud de multiplicité p</td><td>… t<sub>i+1</sub> = … = t<sub>i+p</sub> …</td><td>N<sub>i,p</sub>(t<sub>i+1</sub>) = 1 : la courbe passe par P<sub>i</sub></td></tr>
+<tr><td>Point répété p fois</td><td>P<sub>i</sub> = P<sub>i+1</sub> = P<sub>i+2</sub></td><td>Autre façon d’interpoler P<sub>i</sub></td></tr>
+</table>
+<div class="cards">
+<div class="card"><h3>Q2 · Plusieurs tracés</h3><p>Les B-splines et NURBS vivent dans la même liste que les Bézier : type choisi par courbe.</p></div>
+<div class="card"><h3>Saisie validée</h3><p>Le programme vérifie n + p + 2 noeuds, croissants, domaine non vide, et affiche l’erreur sinon.</p></div>
+<div class="card"><h3>Divisions par 0</h3><p>Noeuds répétés : dénominateur nul, le terme vaut 0, comme demandé par le sujet.</p></div>
+</div>
+</div>
+<aside>Démo : créer une B-spline (touche B), cliquer des points, passer de « uniformes » à « ouverts » dans la section partie 2 et montrer que la courbe rejoint P0 et Pn. Puis taper un vecteur non uniforme et Entrée. Pour Q3 : sélectionner un point, bouton « Noeud répété p fois », la courbe passe par lui.</aside>
+</section>
+
+<section id="local" class="alt" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 2 · Q4 et bonus</p>
+<h2>Le contrôle local des B-splines</h2>
+<p>N<sub>i,p</sub> n’est non nulle que sur [t<sub>i</sub>, t<sub>i+p+1</sub>] : déplacer P<sub>i</sub> ne modifie que p+1 intervalles nodaux. Pour une cubique de 20 points, 4 morceaux sur 17.</p>
+<p class="formule teal">P<sub>i</sub> modifié ⇒ intervalles i, i+1, … , i+p recalculés</p>
+<p><b>Bonus</b> : la courbe est gardée en cache, un morceau par intervalle. À chaque image on compare les points au cache et on ne recalcule que les morceaux touchés. Le programme les surligne en vert et affiche « 4 morceaux sur 17 ».</p>
+<p class="where">BSpline.cpp · courbeBSplineCache()</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function N(i,p,t,K){if(p==0)return(K[i]&lt;=t&amp;&amp;t&lt;K[i+1])?1:0;var a=0,b=0,d1=K[i+p]-K[i],d2=K[i+p+1]-K[i+1];if(d1)a=(t-K[i])/d1*N(i,p-1,t,K);if(d2)b=(K[i+p+1]-t)/d2*N(i+1,p-1,t,K);return a+b}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var n=12,p=3,K=[],B=[],t0=performance.now();for(var j=0;j&lt;=n+p;j++)K.push(j);for(var i=0;i&lt;n;i++)B.push([50+i*63,350+(i%2?-140:120)]);
+function pt(P,t){var j=Math.min(Math.floor(t),n-1),x=0,y=0;for(var i=j-p;i&lt;=j;i++){var w=N(i,p,t,K);x+=w*P[i][0];y+=w*P[i][1]}return[x,y]}
+(function a(){clr();var s=(performance.now()-t0)/1000,P=B.map(function(q){return q.slice()});P[6][1]=B[6][1]+110*Math.sin(s*1.4);
+var avant=[],zone=[],apres=[];for(var k=0;k&lt;=360;k++){var t=p+(n-p)*k/360;if(k==360)t-=1e-6;var q=pt(P,t);if(t&lt;=6)avant.push(q);if(t&gt;=6&amp;&amp;t&lt;=10)zone.push(q);if(t&gt;=10)apres.push(q)}
+L(P,&#x27;#D6D0C4&#x27;,2);L(avant,&#x27;#0F766E&#x27;,5);L(apres,&#x27;#0F766E&#x27;,5);L(zone,&#x27;#2FB34A&#x27;,8);
+P.forEach(function(q,i){D(q,i==6?&#x27;#B4501A&#x27;:&#x27;#9AA3B5&#x27;,i==6?11:7)});T(&#x27;P6&#x27;,P[6][0]+16,P[6][1]-12,&#x27;#B4501A&#x27;,28);
+T(&#x27;P6 n’agit que sur [t6, t10] : 4 morceaux sur 9&#x27;,34,664,&#x27;#14213D&#x27;,28);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Pendant que P6 monte et descend, seule la partie verte bouge : les intervalles t6 à t10. Comparer avec les raccords C2 de Bézier, où toute la suite de la chaîne change. C’est l’argument principal de la partie 2 : C2 et contrôle local en même temps.</aside>
+</section>
+
+<section id="nurbs" data-transition="fade">
+<div class="col">
+<p class="eyebrow">Partie 2 · Q5 et Q7</p>
+<h2>NURBS : des poids pour les coniques exactes</h2>
+<p class="formule magenta">C(t) = Σ w<sub>i</sub> N<sub>i,p</sub>(t) P<sub>i</sub>  /  Σ w<sub>i</sub> N<sub>i,p</sub>(t)</p>
+<p>Avec tous les w<sub>i</sub> égaux, on retrouve la B-spline : la NURBS est la « classe mère ». Un arc de degré 2 (A, S, B) de poids (1, w, 1) est une conique : <b>w &lt; 1 ellipse, w = 1 parabole, w &gt; 1 hyperbole</b>.</p>
+<p>Cercle exact : 9 points, poids √2/2 aux coins, noeuds doubles en 1/4, 1/2, 3/4. Écart mesuré au rayon : 0,0001 px. Une B-spline polynomiale ne peut pas faire un vrai cercle.</p>
+<p class="where">BSpline.cpp · nurbsCercle(), nurbsArcConique() · boutons Cercle, Ellipse, Parabole, Hyperbole</p>
+</div>
+<div class="panel"></div>
+<iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:230px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
+var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
+function fit(){var r=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;c.width=w*r;c.height=h*r;var s=Math.min(w/W,h/H);g.setTransform(r*s,0,0,r*s,r*(w-W*s)/2,r*(h-H*s)/2)}addEventListener(&#x27;resize&#x27;,fit);fit();
+function L(p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin=&#x27;round&#x27;;g.beginPath();p.forEach(function(q,i){i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke()}
+function D(q,col,r){g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],r,0,7);g.fill()}
+function T(s,x,y,col,sz){g.fillStyle=col;g.font=&#x27;600 &#x27;+(sz||28)+&#x27;px system-ui,Segoe UI,Arial,sans-serif&#x27;;g.fillText(s,x,y)}
+function clr(){g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.restore()}
+var A=[120,560],S=[396,110],B=[672,560],t0=performance.now();
+function arc(w){var r=[];for(var k=0;k&lt;=160;k++){var t=k/160,a=(1-t)*(1-t),b=2*t*(1-t)*w,d=t*t,s=a+b+d;r.push([(a*A[0]+b*S[0]+d*B[0])/s,(a*A[1]+b*S[1]+d*B[1])/s])}return r}
+(function a(){clr();var s=(performance.now()-t0)/1000,e=0.5-0.5*Math.cos(s*0.8),w=Math.exp(Math.log(0.2)+(Math.log(5)-Math.log(0.2))*e);
+L([A,S,B],&#x27;#D6D0C4&#x27;,2);[0.5,1,2].forEach(function(v){L(arc(v),&#x27;#E7E1D4&#x27;,3)});
+var nom=Math.abs(w-1)&lt;0.06?&#x27;parabole&#x27;:(w&lt;1?&#x27;arc d’ellipse&#x27;:&#x27;arc d’hyperbole&#x27;),col=Math.abs(w-1)&lt;0.06?&#x27;#D9641E&#x27;:(w&lt;1?&#x27;#0F766E&#x27;:&#x27;#B0195E&#x27;);
+L(arc(w),col,6);D(A,&#x27;#9AA3B5&#x27;,8);D(B,&#x27;#9AA3B5&#x27;,8);D(S,col,8+4*Math.min(w,3));
+T(&#x27;A&#x27;,A[0]-34,A[1]+10,&#x27;#4A5568&#x27;,26);T(&#x27;B&#x27;,B[0]+16,B[1]+10,&#x27;#4A5568&#x27;,26);T(&#x27;S&#x27;,S[0]+18,S[1]+4,&#x27;#4A5568&#x27;,26);
+T(&#x27;w = &#x27;+w.toFixed(2)+&#x27; → &#x27;+nom,34,664,col,32);
+requestAnimationFrame(a)})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+<aside>Le poids du point S varie : en dessous de 1 la courbe s’éloigne de S (ellipse), à 1 c’est la parabole de Bézier ordinaire, au-dessus elle s’en rapproche (hyperbole). Dans le programme, le poids de chaque point se règle dans la colonne « Poids w » du tableau des points ; le cercle se crée avec le bouton Cercle.</aside>
+</section>
+
+<section id="tests" class="alt" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Partie 2 · Q6</p>
+<h2>18 tests, 18 réussis</h2>
+<p>Bouton « Lancer les tests » du panneau : chaque propriété est vérifiée numériquement, avec l’écart mesuré.</p>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:64px">
+<table style="font-size:24px">
+<tr><th style="width:72%">Propriété vérifiée</th><th>Écart</th></tr>
+<tr><td>Somme des N(i,3) = 1</td><td>7e-8</td></tr>
+<tr><td>N(i,p) ≥ 0</td><td>0</td></tr>
+<tr><td>Noeuds ouverts : passe par P0 et Pn</td><td>0,007 px</td></tr>
+<tr><td>Noeuds (0,0,0,0,1,1,1,1) = Bézier</td><td>0,006 px</td></tr>
+<tr><td>NURBS à poids égaux = B-spline</td><td>0,0001 px</td></tr>
+<tr><td>Cercle NURBS : rayon constant</td><td>0,0001 px</td></tr>
+<tr><td>Contrôle local : P4 agit sur [t4, t8]</td><td>0 hors zone</td></tr>
+<tr><td>Noeud de multiplicité p : passe par P4</td><td>0 px</td></tr>
+<tr><td>Point répété p fois : passe par le point</td><td>0 px</td></tr>
+</table>
+<table style="font-size:24px">
+<tr><th style="width:72%">Propriété vérifiée</th><th>Écart</th></tr>
+<tr><td>De Casteljau = Pascal</td><td>0,0002 px</td></tr>
+<tr><td>Raccord C2 : dérivées égales</td><td>0</td></tr>
+<tr><td>Subdivision : redonne la courbe</td><td>0,0001 px</td></tr>
+<tr><td>Cyrus-Beck : coupe aux bords</td><td>0</td></tr>
+<tr><td>Sutherland-Hodgman : aire 2500</td><td>2500,0</td></tr>
+<tr><td>Remplissage LCA : surface 10000</td><td>10000</td></tr>
+<tr><td>Jarvis : 4 sommets attendus</td><td>4</td></tr>
+<tr><td>Intersection de deux Bézier</td><td>1 point</td></tr>
+<tr><td>Arc w = 1 : parabole</td><td>0 px</td></tr>
+</table>
+</div>
+</div>
+<aside>Ces tests couvrent les deux parties. Les écarts sont des erreurs d’arrondi en float, tous sous le pixel. Si le prof demande comment on sait que le code est juste : montrer ce panneau, puis ouvrir lancerTests() dans BSpline.cpp.</aside>
+</section>
+
+<section id="couverture" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Couverture du sujet</p>
+<h2>Toutes les questions sont traitées</h2>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:64px">
+<table style="font-size:24px">
+<tr><th style="width:16%">P1</th><th style="width:50%">Demandé</th><th>Dans le programme</th></tr>
+<tr><td>Q1</td><td>Points et polygone</td><td>Mode Ajout</td></tr>
+<tr><td>Q2</td><td>Pascal, Casteljau, temps</td><td>X, G, Comparer</td></tr>
+<tr><td>Q3</td><td>Pas avec + et −</td><td>+ / −</td></tr>
+<tr><td>Q4</td><td>Courbes illimitées, liste chaînée</td><td>N, std::list</td></tr>
+<tr><td>Q5</td><td>Parcourir, supprimer</td><td>Tab, Ctrl+Suppr</td></tr>
+<tr><td>Q6</td><td>Un ou plusieurs points</td><td>Mode E, Shift, rectangle</td></tr>
+<tr><td>Q7</td><td>Matrices, souris</td><td>Mode T, cases de M</td></tr>
+<tr><td>Q8</td><td>Multiplicité</td><td>M, « x3 »</td></tr>
+<tr><td>Q9</td><td>Fermer, découper, remplir</td><td>W, Découper, Remplir</td></tr>
+<tr><td>Q10</td><td>Raccords C0 C1 C2</td><td>Boutons C0 C1 C2</td></tr>
+<tr><td>Bonus</td><td>Jarvis, intersection</td><td>Pastille Enveloppes</td></tr>
+</table>
+<table style="font-size:24px">
+<tr><th style="width:16%">P2</th><th style="width:50%">Demandé</th><th>Dans le programme</th></tr>
+<tr><td>Q1</td><td>Cox-de Boor, degré, noeuds</td><td>Type B-spline, saisie</td></tr>
+<tr><td>Q2</td><td>Nombre quelconque de tracés</td><td>Liste des courbes</td></tr>
+<tr><td>Q3</td><td>Interpoler un point</td><td>Noeud / point répété</td></tr>
+<tr><td>Q4</td><td>Contrôle local, 20 points</td><td>Surlignage vert</td></tr>
+<tr><td>Bonus</td><td>Recalcul des p+1 morceaux</td><td>« 4 sur 17 »</td></tr>
+<tr><td>Q5</td><td>NURBS avec poids</td><td>Colonne Poids w</td></tr>
+<tr><td>Q6</td><td>Tests</td><td>18 tests</td></tr>
+<tr><td>Q7</td><td>Cercle, ellipse, parabole, hyperbole</td><td>Boutons coniques</td></tr>
+</table>
+</div>
+</div>
+<aside>Cette diapo sert de sommaire pendant les questions : le prof peut demander n’importe quelle question, on sait où cliquer. Le découpage et le remplissage utilisent Cyrus-Beck, Sutherland-Hodgman et le balayage LCA, comme au T1.</aside>
+</section>
+
+<section id="demo" class="dark" data-transition="fade">
+<div class="wide">
+<p class="eyebrow">Déroulé de la soutenance</p>
+<h2>15 minutes : 10 de démonstration, 5 de questions</h2>
+<table style="font-size:26px; color:#E9E5DA">
+<tr><th style="width:14%">Temps</th><th style="width:34%">Algorithme</th><th>Démo dans le programme</th></tr>
+<tr><td>0:00</td><td>Organisation du code</td><td>Ouvrir Bezier.cpp, Geometrie.cpp, BSpline.cpp</td></tr>
+<tr><td>0:45</td><td>De Casteljau, Pascal, pas</td><td>5 clics, X, G et les temps, − jusqu’à N = 1</td></tr>
+<tr><td>3:00</td><td>Liste, sélection, matrices</td><td>N, Tab, rectangle ; mode T, une case tapée</td></tr>
+<tr><td>4:45</td><td>Multiplicité, raccords</td><td>M trois fois ; C2 et contrôle local</td></tr>
+<tr><td>6:15</td><td>Découpage et remplissage</td><td>Fermer en C1, fenêtre W, Découper, Remplir</td></tr>
+<tr><td>7:30</td><td>Cox-de Boor, contrôle local</td><td>B-spline 20 points, noeuds ouverts, 4 sur 17</td></tr>
+<tr><td>9:00</td><td>NURBS et coniques, tests</td><td>Cercle, poids w, Lancer les tests</td></tr>
+<tr><td>10:00</td><td>Questions</td><td>Diapo de couverture comme sommaire</td></tr>
+</table>
+<p>Chacun présente sa partie et répond aux questions qui la concernent.</p>
+</div>
+<aside>Répartition proposée : un membre présente la partie 1 (Q1 à Q10 et bonus), l’autre la partie 2. Répéter une fois en chronométrant. Avant la soutenance : lancer le programme depuis x64/Debug pour vérifier que les shaders sont bien copiés à côté.</aside>
+</section>
+
+</div>
+<div id="notes"></div>
+<div id="sommaire"></div>
+<div id="barre">
+  <button id="prec" title="Diapo précédente (←)">◀</button>
+  <span id="num"></span>
+  <button id="suiv" title="Diapo suivante (→ ou espace)">▶</button>
+  <span class="titre" id="titre"></span>
+  <button id="bNotes" title="Notes de l'orateur (N)">Notes</button>
+  <button id="bSommaire" title="Sommaire (S)">Sommaire</button>
+  <button id="bPlein" title="Plein écran (F)">Plein écran</button>
+</div>
+<script>
+(function () {
+  var scene = document.getElementById('scene');
+  var diapos = Array.prototype.slice.call(scene.children);
+  var notes = document.getElementById('notes'), sommaire = document.getElementById('sommaire');
+  var cour = 0;
+
+  function titreDe(s) { var h = s.querySelector('h1, h2'); return h ? h.textContent.trim() : s.id; }
+
+  function ajuster() {
+    var k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    scene.style.transform = 'translate(' + (innerWidth - 1920 * k) / 2 + 'px,' + (innerHeight - 1080 * k) / 2 + 'px) scale(' + k + ')';
+  }
+
+  function montrer(i) {
+    cour = Math.max(0, Math.min(diapos.length - 1, i));
+    diapos.forEach(function (s, k) {
+      var actif = k === cour;
+      s.classList.toggle('active', actif);
+      // les animations ne tournent que sur la diapo affichée (et redémarrent à chaque passage)
+      s.querySelectorAll('iframe.anim').forEach(function (f) {
+        if (actif && !f.getAttribute('srcdoc') && f.dataset.doc) f.setAttribute('srcdoc', f.dataset.doc);
+        if (!actif && f.getAttribute('srcdoc')) { f.dataset.doc = f.getAttribute('srcdoc'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
+      });
+    });
+    var a = diapos[cour].querySelector('aside');
+    notes.innerHTML = '<b>Notes · diapo ' + (cour + 1) + '</b><br>' + (a ? a.innerHTML : '(pas de notes)');
+    document.getElementById('num').textContent = (cour + 1) + ' / ' + diapos.length;
+    document.getElementById('titre').textContent = titreDe(diapos[cour]);
+    if (location.hash !== '#' + (cour + 1)) history.replaceState(null, '', '#' + (cour + 1));
+    Array.prototype.forEach.call(sommaire.children, function (b, k) { b.classList.toggle('courante', k === cour); });
+  }
+
+  diapos.forEach(function (s, k) {
+    var b = document.createElement('button');
+    b.textContent = (k + 1) + '. ' + titreDe(s);
+    b.onclick = function () { sommaire.classList.remove('visible'); montrer(k); };
+    sommaire.appendChild(b);
+  });
+
+  function pleinEcran() {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { montrer(cour + 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { montrer(cour - 1); e.preventDefault(); }
+    else if (k === 'Home') montrer(0);
+    else if (k === 'End') montrer(diapos.length - 1);
+    else if (k === 'n' || k === 'N') notes.classList.toggle('visible');
+    else if (k === 's' || k === 'S') sommaire.classList.toggle('visible');
+    else if (k === 'f' || k === 'F') pleinEcran();
+    else if (k === 'Escape') { notes.classList.remove('visible'); sommaire.classList.remove('visible'); }
+  });
+  scene.addEventListener('click', function (e) { if (e.clientX > innerWidth / 3) montrer(cour + 1); else montrer(cour - 1); });
+  document.getElementById('prec').onclick = function () { montrer(cour - 1); };
+  document.getElementById('suiv').onclick = function () { montrer(cour + 1); };
+  document.getElementById('bNotes').onclick = function () { notes.classList.toggle('visible'); };
+  document.getElementById('bSommaire').onclick = function () { sommaire.classList.toggle('visible'); };
+  document.getElementById('bPlein').onclick = pleinEcran;
+  addEventListener('resize', ajuster);
+
+  // au départ, seules les animations de la première diapo affichée sont chargées
+  diapos.forEach(function (s) { s.querySelectorAll('iframe.anim').forEach(function (f) { f.dataset.doc = f.getAttribute('srcdoc'); f.removeAttribute('srcdoc'); }); });
+  ajuster();
+  var depart = parseInt(location.hash.slice(1), 10);
+  montrer(isNaN(depart) ? 0 : depart - 1);
+})();
+</script>
+</body></html>

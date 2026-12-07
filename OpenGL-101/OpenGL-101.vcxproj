@@ -154,6 +154,8 @@
     <ClCompile Include="..\common\GLShader.cpp" />
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="Bezier.cpp" />
+    <ClCompile Include="BSpline.cpp" />
+    <ClCompile Include="Geometrie.cpp" />
     <ClCompile Include="Mat3.cpp" />
     <ClCompile Include="OpenGL-101.cpp" />
     <ClCompile Include="..\libs\imgui\imgui.cpp" />
@@ -167,7 +169,9 @@
   <ItemGroup>
     <ClInclude Include="Application.h" />
     <ClInclude Include="Bezier.h" />
+    <ClInclude Include="BSpline.h" />
     <ClInclude Include="Curve.h" />
+    <ClInclude Include="Geometrie.h" />
     <ClInclude Include="Point.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

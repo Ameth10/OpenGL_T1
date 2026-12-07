@@ -62,3 +62,9 @@ Point deriveeFin(const std::vector<Point>& P, int ordre);
 // C0, C1 ou C2 en recalculant les premiers points de Q (Q0 ; Q0,Q1 ; Q0,Q1,Q2).
 // Renvoie false si une des courbes n'a pas assez de points.
 bool raccorder(const std::vector<Point>& P, std::vector<Point>& Q, int continuite);
+
+// ----- Subdivision (sert au découpage Q9 et à l'intersection de deux courbes, bonus) -----
+
+// Coupe la courbe en t avec De Casteljau : les points P_0^(j) (premier de chaque étape) sont les
+// points de contrôle de la partie [0, t], les points P_{n-j}^(j) (dernier de chaque étape) ceux de [t, 1].
+void subdiviser(const std::vector<Point>& P, float t, std::vector<Point>& gauche, std::vector<Point>& droite);
