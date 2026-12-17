@@ -19,7 +19,7 @@ void main(void)
 {
 	v_Color = vec4(a_Color, 1.0);
 
-	gl_Position = vec4(a_Position, 1.0);
+	gl_Position = vec4(a_Position, 1.0);   //#//
 }
 
 // gl_Position est une var.

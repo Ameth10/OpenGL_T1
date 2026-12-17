@@ -69,11 +69,11 @@ int main(void)
     Application app;
 
     /* Initialize the library */
-    if (!glfwInit())
+    if (!glfwInit())   //#//
         return -1;
 
     /* Create a windowed mode window and its OpenGL context */
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "Courbes de Bézier", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(1280, 720, "Courbes de Bézier", NULL, NULL);   //#//
     if (!window)
     {
         glfwTerminate();
@@ -86,13 +86,13 @@ int main(void)
 
     // nos callbacks sont installés AVANT ImGui : ImGui les rappelle ensuite (chaînage)
     glfwSetWindowUserPointer(window, &app);
-    glfwSetMouseButtonCallback(window, mouseButtonCallback);
+    glfwSetMouseButtonCallback(window, mouseButtonCallback);   //#//
     glfwSetCursorPosCallback(window, cursorPosCallback);
     glfwSetKeyCallback(window, keyCallback);
     glfwSetCharCallback(window, charCallback);
     glfwSetScrollCallback(window, scrollCallback);
 
-    if (!app.initialize())
+    if (!app.initialize())   //#//
     {
         std::cout << "Echec de l'initialisation (voir le message ci-dessus)." << std::endl;
         std::cout << "Appuyez sur Entree pour quitter..." << std::endl;
@@ -119,7 +119,7 @@ int main(void)
     std::string titre;
 
     /* Loop until the user closes the window */
-    while (!glfwWindowShouldClose(window))
+    while (!glfwWindowShouldClose(window))   //#//
     {
         /* Poll for and process events */
         glfwPollEvents();
@@ -135,8 +135,8 @@ int main(void)
         app.drawUI();
 
         // scène
-        app.update();
-        app.render();
+        app.update();   //#//
+        app.render();   //#//
 
         // le panneau est dessiné par-dessus la scène
         ImGui::Render();
@@ -151,7 +151,7 @@ int main(void)
         }
 
         /* Swap front and back buffers */
-        glfwSwapBuffers(window);
+        glfwSwapBuffers(window);   //#//
     }
 
     ImGui_ImplOpenGL3_Shutdown();

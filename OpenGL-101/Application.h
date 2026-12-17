@@ -91,6 +91,7 @@ struct Application
     // ce qu'il faut dessiner, construit dans update()
     struct DrawCmd { uint32_t mode; int first; int count; float size; };  // size = épaisseur ou taille de point
     std::vector<DrawCmd> m_drawCmds;
+    std::vector<Vertex> m_vertices;   // tous les sommets de l'image, envoyés dans le VBO
 
     inline void setSize(int w, int h) { m_width = w; m_height = h; }
 
@@ -98,6 +99,9 @@ struct Application
     void deinitialize();
     void update();
     void render();
+    void construireTraces();   // ApplicationTraces.cpp : calcule ce qu'il faut dessiner
+    vec3 toNDC(const Point& p) const;
+    void ajouter(const std::vector<Point>& pts, vec3 couleur, uint32_t primitive, float taille);
     void drawUI();
     void drawLabels();
     std::string windowTitle() const;

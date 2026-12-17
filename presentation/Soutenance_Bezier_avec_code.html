@@ -2,6 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Courbes de Bézier, B-splines et NURBS — soutenance — version avec formules et code</title>
+<meta name="claude:search" content="Présentation de soutenance sur les courbes de Bézier, B-splines et NURBS, en diapositives plein écran. On avance avec les flèches, chaque diapo d'algorithme a une animation qui tourne seule et des notes pour l'orateur. Diaporama interactif, slides, cours de synthèse d'images.">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -109,10 +110,10 @@ body:hover #barre, #barre.visible { opacity: 1; }
 <div id="scene">
 <section id="cover" class="dark" data-transition="fade">
 <div class="cover-title">
-<p class="eyebrow">Projet de synthèse d’images · ESGI 2026-2027</p>
+<p class="eyebrow">Mathématiques avancées pour la 3D · ESGI 2026-2027</p>
 <h1>Courbes de Bézier, B-splines et NURBS</h1>
 <p>De Casteljau, triangle de Pascal, matrices homogènes, fenêtrage, raccords C0 C1 C2, Cox-de Boor et coniques exactes, en C++ et OpenGL.</p>
-<p class="small">[Noms des membres du groupe] · Soutenance du 14 décembre 2026</p>
+<p class="small"><b>Irenee DU GARDIN · Mohameth Lamine NIANG</b><br>Enseignant : Marc BIANCHINI · Soutenance du lundi 14 décembre 2026, 11h15</p>
 </div>
 <iframe class="anim" sandbox="allow-scripts" style="position:absolute; left:1000px; top:190px; width:792px; height:700px;border:0;background:transparent" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;style&gt;html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}&lt;/style&gt;&lt;canvas id=&quot;c&quot;&gt;&lt;/canvas&gt;&lt;script&gt;
 var c=document.getElementById(&#x27;c&#x27;),g=c.getContext(&#x27;2d&#x27;),W=792,H=700;
@@ -810,6 +811,12 @@ requestAnimationFrame(a)})();
       s.classList.toggle('active', actif);
       // les animations ne tournent que sur la diapo affichée (et redémarrent à chaque passage)
       s.querySelectorAll('iframe.anim').forEach(function (f) {
+        var parFichier = /^anim\//.test(f.dataset.doc || '');
+        if (parFichier) {
+          if (actif && f.getAttribute('src') !== f.dataset.doc) f.setAttribute('src', f.dataset.doc);
+          if (!actif && f.getAttribute('src') === f.dataset.doc) f.setAttribute('src', 'about:blank');
+          return;
+        }
         if (actif && !f.getAttribute('srcdoc') && f.dataset.doc) f.setAttribute('srcdoc', f.dataset.doc);
         if (!actif && f.getAttribute('srcdoc')) { f.dataset.doc = f.getAttribute('srcdoc'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
       });
@@ -853,7 +860,7 @@ requestAnimationFrame(a)})();
   addEventListener('resize', ajuster);
 
   // au départ, seules les animations de la première diapo affichée sont chargées
-  diapos.forEach(function (s) { s.querySelectorAll('iframe.anim').forEach(function (f) { f.dataset.doc = f.getAttribute('srcdoc'); f.removeAttribute('srcdoc'); }); });
+  // (montrer() décharge les animations des diapos cachées et garde celle de la diapo de départ)
   ajuster();
   var depart = parseInt(location.hash.slice(1), 10);
   montrer(isNaN(depart) ? 0 : depart - 1);
